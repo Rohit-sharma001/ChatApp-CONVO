@@ -1,476 +1,377 @@
-# 💬 Realtime Chat Application
+<div align="center">
 
-A full-stack **real-time chat application** built with React.js, Node.js, Express.js, MongoDB, and Clerk. The application provides secure authentication, persistent user and message data, a modular REST API, and a responsive frontend designed for real-time communication.
+<img src="Frontend/public/logo.png" alt="CONVO logo" width="110" />
 
-The project follows a **separated frontend-backend architecture**, with the React client communicating with an Express API backed by MongoDB. Authentication and user management are handled through Clerk.
+# CONVO
 
-## 🚀 Features
+**A full-stack, real-time one-to-one chat application with media sharing, live presence and a customisable interface.**
 
-* 🔐 **Secure Authentication** — Sign-up, sign-in, and session management using Clerk.
-* 💬 **Real-Time Messaging** — Built for responsive user-to-user communication.
-* 👤 **User Management** — Persistent user profiles and authentication data stored in MongoDB.
-* 🗄️ **MongoDB Persistence** — Mongoose-based data models for users and messages.
-* 🔌 **REST API** — Modular backend API built with Express.js.
-* 🏗️ **MVC Architecture** — Controllers, models, routes, and middleware organized for maintainability.
-* 🛡️ **Protected Routes** — Authentication middleware ensures protected resources are accessible only to authenticated users.
-* 🌐 **CORS Configuration** — Controlled frontend-backend communication using environment-based configuration.
-* ❤️ **Health Check** — Backend exposes a `/health` endpoint for service availability checks.
-* 🐳 **Dockerized Deployment** — Multi-stage Docker build combining the React frontend and Express backend into a production-ready image.
-* ⚡ **Production Serving** — Express serves the compiled React frontend alongside the backend API in production.
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js-22-5FA04E?logo=nodedotjs&logoColor=white)
+![Express](https://img.shields.io/badge/Express-5-000000?logo=express&logoColor=white)
+![Socket.IO](https://img.shields.io/badge/Socket.IO-4-010101?logo=socketdotio&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose_9-47A248?logo=mongodb&logoColor=white)
+![Clerk](https://img.shields.io/badge/Auth-Clerk-6C47FF?logo=clerk&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-multi--stage-2496ED?logo=docker&logoColor=white)
+
+[Features](#-features) • [Architecture](#%EF%B8%8F-architecture) • [Getting Started](#-getting-started) • [API](#-api-reference) • [Deployment](#-deployment)
+
+</div>
 
 ---
 
-# 🏗️ Architecture
+## ✨ Features
 
-```text
-                         ┌──────────────────────┐
-                         │      React.js        │
-                         │      Frontend        │
-                         │                      │
-                         │  Vite + Clerk React  │
-                         └──────────┬───────────┘
-                                    │
-                                    │ REST API
-                                    ▼
-                         ┌──────────────────────┐
-                         │     Express.js       │
-                         │       Backend        │
-                         │                      │
-                         │  Routes / Controllers│
-                         │  Middleware / Auth   │
-                         └──────────┬───────────┘
-                                    │
-                           Mongoose │
-                                    ▼
-                         ┌──────────────────────┐
-                         │       MongoDB        │
-                         │                      │
-                         │   Users + Messages   │
-                         └──────────────────────┘
+| Area | What you get |
+|---|---|
+| 💬 **Messaging** | One-to-one text chat, delivered instantly over Socket.IO |
+| 🖼️ **Media** | Image and video sharing (up to 25 MB), stored and optimised by ImageKit |
+| 🟢 **Presence** | Live online/offline indicators |
+| 🗂️ **Sidebar** | *Chats* tab sorted by latest message, *Users* tab, and name search |
+| 🔐 **Authentication** | Sign-up, sign-in and sessions handled by Clerk |
+| 🔄 **User sync** | Signed Clerk webhooks keep MongoDB users up to date |
+| 🎨 **Personalisation** | Light/dark mode, 11 accent themes and 13 wallpapers |
+| ⌨️ **Sound** | Optional keystroke sounds with a mute toggle |
+| 📱 **Responsive** | Adapts between phone and desktop layouts |
+| 🐳 **Deployment** | A single Docker image serves both the API and the web app |
 
-                         ┌──────────────────────┐
-                         │       Clerk          │
-                         │ Authentication/Auth  │
-                         └──────────────────────┘
+---
+
+## 🧰 Tech Stack
+
+| Layer | Technologies |
+|---|---|
+| **Frontend** | React 19 (with React Compiler), Vite 8, React Router 7, Zustand, Axios, Tailwind CSS 4, HeroUI, Lucide, React Hot Toast |
+| **Backend** | Node.js 22, Express 5, Socket.IO 4, Multer, cron |
+| **Database** | MongoDB with Mongoose 9 |
+| **Services** | Clerk (authentication), ImageKit (media storage and delivery) |
+| **DevOps** | Docker (multi-stage build) |
+
+---
+
+## 🏛️ Architecture
+
+### System overview
+
+```mermaid
+flowchart LR
+    subgraph Client["🖥️ Browser"]
+        UI["React SPA"]
+        Store["Zustand stores"]
+        UI <--> Store
+    end
+
+    subgraph Server["⚙️ Node.js server"]
+        Static["Static file server"]
+        API["Express REST API"]
+        IO["Socket.IO server"]
+        Hook["Webhook handler"]
+        Cron["Keep-alive cron"]
+    end
+
+    DB[("MongoDB")]
+    Clerk["🔐 Clerk"]
+    IK["🖼️ ImageKit"]
+
+    Static -->|"HTML, JS, CSS"| UI
+    Store -->|"HTTPS /api"| API
+    Store <-->|"WebSocket"| IO
+    UI -->|"Sign in / sign up"| Clerk
+    API -->|"Verify session"| Clerk
+    API <--> DB
+    API -->|"Upload media"| IK
+    API -->|"Emit newMessage"| IO
+    UI -->|"Load media"| IK
+    Clerk -->|"User events"| Hook
+    Hook --> DB
+    Cron -->|"GET /health"| Static
 ```
 
+In production, one Node.js process serves the compiled React app, the REST API and the WebSocket server from the same origin.
+
+### Sending a message
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Sender
+    participant API as Express API
+    participant IK as ImageKit
+    participant DB as MongoDB
+    participant IO as Socket.IO
+    actor B as Receiver
+
+    A->>API: POST /api/messages/send/:id
+    API->>API: Verify Clerk session and load user
+    opt Image or video attached
+        API->>IK: Upload file
+        IK-->>API: File URL
+    end
+    API->>DB: Save message
+    DB-->>API: Saved document
+    opt Receiver is online
+        API->>IO: emit "newMessage"
+        IO-->>B: Deliver message
+    end
+    API-->>A: 201 Created
+```
+
+### Authentication and user sync
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant C as Clerk
+    participant S as Express server
+    participant DB as MongoDB
+
+    U->>C: Sign up or sign in
+    C-->>U: Session
+    C->>S: Webhook (user.created / updated / deleted)
+    S->>S: Verify signature
+    S->>DB: Upsert or delete user
+    U->>S: GET /api/auth/check
+    S->>DB: Find user by clerkId
+    DB-->>S: User profile
+    S-->>U: Profile
+    U->>S: Open Socket.IO connection
+    S-->>U: getOnlineUsers
+```
+
+> A signed-in user receives `404 User profile is not synced yet` until the webhook has created their database record.
+
+### Data model
+
+```mermaid
+erDiagram
+    USER ||--o{ MESSAGE : sends
+    USER ||--o{ MESSAGE : receives
+
+    USER {
+        ObjectId _id PK
+        string clerkId UK
+        string email UK
+        string fullName
+        string profilePic
+        date createdAt
+        date updatedAt
+    }
+
+    MESSAGE {
+        ObjectId _id PK
+        ObjectId senderId FK
+        ObjectId receiverId FK
+        string text
+        string image
+        string video
+        date createdAt
+        date updatedAt
+    }
+```
+
+### Design decisions
+
+- **REST for writes, WebSocket for push.** Messages are saved over HTTP first, then pushed to the receiver, so history never depends on the socket.
+- **External media storage.** MongoDB stores only URLs; ImageKit resizes and compresses on delivery.
+- **In-memory presence.** A `userId → socketId` map is simple and fast, and suits a single server instance.
+- **Conversations are derived.** A MongoDB aggregation builds the sidebar from messages, so no separate collection is needed.
+
 ---
 
-# 🛠️ Tech Stack
-
-## Frontend
-
-* **React.js**
-* **Vite**
-* **Clerk React**
-* HTML5 / CSS3
-
-## Backend
-
-* **Node.js**
-* **Express.js**
-* REST APIs
-* CORS
-* Environment-based configuration
-
-## Database
-
-* **MongoDB**
-* **Mongoose**
-
-## Authentication
-
-* **Clerk**
-* Clerk Express middleware
-* Clerk webhooks
-
-## DevOps
-
-* **Docker**
-* Multi-stage Docker builds
-* Git / GitHub
-
----
-
-# 📁 Project Structure
+## 📁 Project Structure
 
 ```text
-ChatApp/
-│
+ChatApp-CONVO/
 ├── Backend/
-│   ├── src/
-│   │   ├── controllers/
-│   │   │   └── auth.controller.js
-│   │   │
-│   │   ├── lib/
-│   │   │   ├── cron.js
-│   │   │   └── db.js
-│   │   │
-│   │   ├── middleware/
-│   │   │
-│   │   ├── models/
-│   │   │   ├── message.model.js
-│   │   │   └── user.model.js
-│   │   │
-│   │   ├── routes/
-│   │   │   └── auth.route.js
-│   │   │
-│   │   ├── webhooks/
-│   │   │   └── clerk.webhook.js
-│   │   │
-│   │   └── index.js
-│   │
-│   ├── package.json
-│   └── package-lock.json
-│
+│   └── src/
+│       ├── controllers/     # Auth and message logic
+│       ├── lib/             # Database, Socket.IO, ImageKit, cron
+│       ├── middleware/      # Route protection and uploads
+│       ├── models/          # User and Message schemas
+│       ├── routes/          # /api/auth and /api/messages
+│       ├── seeds/           # Sample users
+│       ├── webhooks/        # Clerk user sync
+│       └── index.js         # Server entry point
 ├── Frontend/
-│   ├── public/
-│   ├── src/
-│   │   ├── assets/
-│   │   ├── App.jsx
-│   │   ├── App.css
-│   │   ├── index.css
-│   │   └── main.jsx
-│   │
-│   ├── package.json
-│   ├── vite.config.js
-│   └── eslint.config.js
-│
+│   ├── public/              # Logo, sounds, wallpapers
+│   └── src/
+│       ├── components/      # auth/, chat/ and shared UI
+│       ├── context/         # Theme and wallpaper providers
+│       ├── data/            # Theme presets and wallpaper list
+│       ├── hooks/           # Reusable React hooks
+│       ├── lib/             # Axios, ImageKit URLs, utilities
+│       ├── pages/           # AuthPage and ChatPage
+│       ├── store/           # Zustand auth and chat stores
+│       └── styles/          # Theme CSS
 ├── Dockerfile
-├── .dockerignore
-└── .gitignore
+└── README.md
 ```
 
-The repository intentionally separates frontend and backend concerns, while the backend follows a modular structure for controllers, models, routes, middleware, libraries, and webhooks.
-
 ---
 
-# ⚙️ Local Development
+## 🚀 Getting Started
 
-## Prerequisites
+### Prerequisites
 
-Make sure you have:
+- Node.js 22+ and npm
+- A MongoDB database (local or Atlas)
+- A [Clerk](https://clerk.com) application
+- An [ImageKit](https://imagekit.io) account (only needed for media)
 
-* Node.js 22+
-* npm
-* MongoDB
-* A Clerk application
-
----
-
-## 1. Clone the Repository
+### 1. Clone and install
 
 ```bash
-git clone https://github.com/Rohit-sharma001/ChatApp.git
-cd ChatApp
+git clone https://github.com/Rohit-sharma001/ChatApp-CONVO.git
+cd ChatApp-CONVO
+
+cd Backend && npm install
+cd ../Frontend && npm install --legacy-peer-deps
 ```
 
----
+### 2. Configure environment variables
 
-# 🔧 Backend Setup
-
-Open a terminal:
-
-```bash
-cd Backend
-npm install
-```
-
-Create a `.env` file inside the `Backend` directory.
-
-Example:
+`Backend/.env`
 
 ```env
-PORT=3001
+PORT=3000
 FRONTEND_URL=http://localhost:5173
+MONGO_URI=your_mongodb_connection_string
 
-MONGODB_URI=your_mongodb_connection_string
+CLERK_PUBLISHABLE_KEY=pk_test_xxx
+CLERK_SECRET_KEY=sk_test_xxx
+CLERK_WEBHOOK_SIGNING_SECRET=whsec_xxx
 
-CLERK_SECRET_KEY=your_clerk_secret_key
-CLERK_PUBLISHABLE_KEY=your_clerk_publishable_key
+IMAGEKIT_PRIVATE_KEY=private_xxx
 ```
 
-> Never commit API keys, database credentials, or other secrets to GitHub.
+`Frontend/.env`
 
-Start the backend:
+```env
+VITE_CLERK_PUBLISHABLE_KEY=pk_test_xxx
+```
+
+> Keep `PORT=3000` for local development: the frontend calls `http://localhost:3000` in dev mode. Never commit `.env` files.
+
+### 3. Set up the Clerk webhook
+
+1. Expose your local server with a tunnel such as ngrok: `ngrok http 3000`
+2. In the Clerk dashboard, add an endpoint: `https://<your-tunnel-domain>/api/webhooks/clerk`
+3. Subscribe to `user.created`, `user.updated` and `user.deleted`
+4. Copy the signing secret into `CLERK_WEBHOOK_SIGNING_SECRET`
+
+### 4. Run
 
 ```bash
-npm start
+# Terminal 1
+cd Backend && npm run dev
+
+# Terminal 2
+cd Frontend && npm run dev
 ```
 
-The backend will run on the configured port.
+Open <http://localhost:5173>.
 
-Health check:
+Optionally, add 20 sample users to chat with:
 
-```text
-http://localhost:3001/health
+```bash
+cd Backend && npm run db:seed
 ```
 
-A successful response should indicate that the service is running.
+### Scripts
+
+| Location | Command | Purpose |
+|---|---|---|
+| Backend | `npm run dev` | Start with auto-reload |
+| Backend | `npm start` | Start the server |
+| Backend | `npm run build` | Copy `src/` to `dist/` |
+| Backend | `npm run db:seed` | Insert sample users |
+| Frontend | `npm run dev` | Start the Vite dev server |
+| Frontend | `npm run build` | Create a production build |
+| Frontend | `npm run preview` | Preview the build |
+| Frontend | `npm run lint` | Run ESLint |
 
 ---
 
-# 🎨 Frontend Setup
+## 📡 API Reference
 
-Open a second terminal:
+🔒 = requires a signed-in Clerk session and a synced user record.
 
-```bash
-cd Frontend
-npm install
-```
+| Method | Endpoint | Auth | Description |
+|---|---|:---:|---|
+| `GET` | `/health` | — | Health check, returns `{ "ok": true }` |
+| `GET` | `/api/auth/check` | 🔒 | Current user's profile |
+| `GET` | `/api/messages/users` | 🔒 | All other users |
+| `GET` | `/api/messages/conversations` | 🔒 | Chat partners, most recent first |
+| `GET` | `/api/messages/:id` | 🔒 | Message history with user `:id` |
+| `POST` | `/api/messages/send/:id` | 🔒 | Send `text` (JSON) or a `media` file (multipart) |
+| `POST` | `/api/webhooks/clerk` | Signature | Clerk user events |
 
-Configure the Clerk publishable key as required by the frontend environment.
+### Socket.IO events
 
-Start the Vite development server:
-
-```bash
-npm run dev
-```
-
-The frontend will be available at the URL shown by Vite, typically:
-
-```text
-http://localhost:5173
-```
+| Event | Direction | Payload |
+|---|---|---|
+| `getOnlineUsers` | Server → all clients | Array of online user IDs |
+| `newMessage` | Server → receiver | The saved message document |
 
 ---
 
-# 🔐 Authentication Flow
+## 🐳 Deployment
 
-The application uses **Clerk** for authentication.
+The multi-stage `Dockerfile` builds the React app, prepares the backend, and produces a slim Node 22 image that runs as a non-root user.
 
-```text
-User
- │
- ▼
-React Frontend
- │
- │ Sign In / Sign Up
- ▼
-Clerk
- │
- │ Authenticated Session
- ▼
-Protected Frontend Resources
- │
- ▼
-Express Backend
- │
- │ Clerk Middleware
- ▼
-Authorized API Request
+```mermaid
+flowchart LR
+    F["Stage 1<br/>Build React app"] --> R["Stage 3<br/>Runtime image"]
+    B["Stage 2<br/>Prepare backend"] --> R
+    R --> N["node dist/index.js<br/>port 3001"]
 ```
 
-The backend uses Clerk's Express middleware to authenticate requests, while Clerk webhooks synchronize user-related events with the application's MongoDB data.
+```bash
+docker build \
+  --build-arg VITE_CLERK_PUBLISHABLE_KEY=pk_live_xxx \
+  -t convo .
+
+docker run -p 3001:3001 \
+  --env-file Backend/.env \
+  -e PORT=3001 \
+  -e FRONTEND_URL=https://your-domain.com \
+  convo
+```
+
+**Production checklist**
+
+- [ ] Set every backend variable on your hosting platform
+- [ ] Set `FRONTEND_URL` to the public URL of the app (used for CORS, Socket.IO and the keep-alive ping)
+- [ ] Pass `VITE_CLERK_PUBLISHABLE_KEY` at **build** time
+- [ ] Point the Clerk webhook at `https://your-domain.com/api/webhooks/clerk`
+
+When `NODE_ENV=production`, a cron job pings `/health` every 14 minutes to reduce idle sleeping on free hosting tiers.
 
 ---
 
-# 🗄️ Database Design
+## 🗺️ Roadmap
 
-MongoDB is used as the application's persistent data store, with Mongoose providing schema-based modeling.
-
-Current models include:
-
-### User
-
-Stores application-level user information associated with authenticated Clerk users.
-
-### Message
-
-Stores persistent message data used by the chat system.
-
-The backend keeps database models separate from controllers and routes, making the application easier to maintain and extend.
+- [ ] Typing indicators
+- [ ] Delivery and read receipts
+- [ ] Group chats
+- [ ] Message pagination and search
+- [ ] Date separators in chat history
+- [ ] Multi-tab and multi-device presence
+- [ ] Automated tests and CI/CD
 
 ---
 
-# 🔌 Backend API
-
-The backend is organized around modular Express routes and controllers.
-
-Current API organization includes:
-
-```text
-/api/auth
-/api/webhooks/clerk
-/health
-```
-
-The Clerk webhook endpoint uses raw request-body handling because webhook signature verification requires the original request payload.
-
----
-
-# 🐳 Docker Deployment
-
-The project includes a **multi-stage Dockerfile** that builds both applications and packages them into a single production image.
-
-### Build the image
-
-From the repository root:
-
-```bash
-docker build -t chatapp .
-```
-
-### Run the container
-
-```bash
-docker run -p 3001:3001 chatapp
-```
-
-The Docker build performs three stages:
-
-```text
-Frontend Build
-     │
-     ▼
-Vite Production Assets
-     │
-     ├───────────────┐
-     │               │
-     ▼               ▼
-Backend Build    Frontend Build
-     │               │
-     └───────┬───────┘
-             ▼
-      Production Image
-             │
-             ▼
-        Node.js Server
-             │
-             ├── REST API
-             └── React Static Files
-```
-
-The production image uses Node.js 22, serves the compiled frontend through Express, exposes port `3001`, and runs as the non-root `node` user.
-
----
-
-# 🔄 Development vs Production
-
-### Development
-
-```text
-React + Vite
-     │
-     ▼
-Express API
-     │
-     ▼
-MongoDB
-```
-
-Frontend and backend run independently, making development and debugging easier.
-
-### Production
-
-```text
-             Docker Container
-                   │
-          ┌────────┴────────┐
-          │                 │
-     React Static       Express API
-       Assets                │
-          │                  │
-          └────────┬─────────┘
-                   │
-                MongoDB
-```
-
-The Docker configuration builds the React application first and then serves its compiled assets from the Express server.
-
----
-
-# 🧪 Development Commands
-
-## Frontend
-
-```bash
-npm run dev
-```
-
-Build for production:
-
-```bash
-npm run build
-```
-
-Run linting:
-
-```bash
-npm run lint
-```
-
-Preview the production build:
-
-```bash
-npm run preview
-```
-
-These scripts are defined in the current Vite frontend configuration.
-
-## Backend
-
-Start the backend:
-
-```bash
-npm start
-```
-
-Build the backend:
-
-```bash
-npm run build
-```
-
-The backend build copies the source into the production `dist` directory.
-
----
-
-# 🔒 Security Considerations
-
-The project follows several security practices:
-
-* Authentication handled through Clerk
-* Protected backend routes using Clerk middleware
-* Environment variables for sensitive configuration
-* CORS restricted through the configured frontend URL
-* Raw request handling for Clerk webhook verification
-* Production Docker container runs as a non-root user
-
-Sensitive credentials should always remain outside version control.
-
----
-
-# 🚧 Future Improvements
-
-Planned improvements include:
-
-* Enhanced real-time communication infrastructure
-* Message delivery and read-status indicators
-* Typing indicators
-* Media and file sharing
-* Improved conversation management
-* Message search and pagination
-* Automated backend and frontend testing
-* CI/CD pipeline
-* Production monitoring and observability
-* Cloud deployment with managed MongoDB
-
----
-
-# 👨‍💻 Author
+## 👨‍💻 Author
 
 **Rohit Sharma**
+B.Tech Software Engineering, Delhi Technological University
+[GitHub](https://github.com/Rohit-sharma001)
 
-B.Tech Software Engineering
-Delhi Technological University
+<div align="center">
 
-* [GitHub](https://github.com/Rohit-sharma001)
+⭐ If you like this project, consider giving it a star.
 
----
-
-## ⭐ Project Highlights
-
-This project demonstrates hands-on experience with:
-
-**Full-Stack Development · REST APIs · Authentication · MongoDB · Mongoose · React · Express · MVC Architecture · Docker · Backend Development · Database Design**
+</div>
